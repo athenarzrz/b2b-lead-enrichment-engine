@@ -1,0 +1,128 @@
+{
+  "name": "B2B Lead Discovery, Scraping & AI Enrichment Pipeline (v2)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://lead-engine:8000/api/webhook/enrich",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"query\": \"B2B hubspot revops agency\", \"limit\": 8}",
+        "options": {}
+      },
+      "id": "discover-enrich-http",
+      "name": "Discover & Enrich via Python API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "leads",
+        "options": {}
+      },
+      "id": "split-leads",
+      "name": "Split Leads",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.icp_score }}",
+              "operation": "largerEqual",
+              "value2": 75
+            }
+          ]
+        }
+      },
+      "id": "filter-high-icp",
+      "name": "High ICP >= 75",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "channel": "#outbound-leads",
+        "text": "=🔥 High-ICP Lead: {{ $json.company_name }} ({{ $json.domain }}) — Score: {{ $json.icp_score }}/100 | MX: {{ $json.mx_provider }}\nSubject: {{ $json.cold_email.subject }}\nAngle: {{ $json.outreach_angle }}"
+      },
+      "id": "notify-slack",
+      "name": "Notify Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1160, 220]
+    }
+  ],
+  "connections": {
+    "Every 6 Hours": {
+      "main": [
+        [
+          {
+            "node": "Discover & Enrich via Python API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discover & Enrich via Python API": {
+      "main": [
+        [
+          {
+            "node": "Split Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Leads": {
+      "main": [
+        [
+          {
+            "node": "High ICP >= 75",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High ICP >= 75": {
+      "main": [
+        [
+          {
+            "node": "Notify Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
